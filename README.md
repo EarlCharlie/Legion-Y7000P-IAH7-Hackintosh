@@ -43,7 +43,7 @@
 | Wi-Fi | ✅ | `AirportItlwm` 2.4.0-alpha（`laobamac/itlwm`），原生 Wi-Fi 接口，`0x51F0` 精确匹配；默认 802.11ac，未开 802.11ax |
 | 蓝牙 | ⚠️ | `IntelBluetoothFirmware` / `IntelBTPatcher` / `BlueToolFixup` 已启用，本仓库未记录完整验收结论 |
 | 音频 | ⚠️ | `AppleALC` + `SimpleHDA`，`layout-id 11`；本仓库未记录完整验收结论 |
-| 电池 / EC / 风扇 | ✅ | `SMCBatteryManager`、`YogaSMC`，配合 `SSDT-EC`、`SSDT-RTCAWAC` 与 DSDT `BAT0._STA` 补丁 |
+| 电池 / EC / 风扇 | ✅ | `SMCBatteryManager`、`YogaSMC`，配合 `SSDT-EC` 与 DSDT `BAT0._STA` 补丁；`SSDT-RTCAWAC` 用于 RTC/AWAC 计时修正 |
 | USB | ✅ | `USBToolBox` + 本机 `UTBMap`，`XHCI-unsupported` |
 | 键盘 / 触控板 | ⚠️ | PS/2 键盘可用；触控板仅 PS/2 基础功能（多点触控缺失） |
 | NVMe 稳定性 | ✅ | `NVMeFix` + `apst` 全零注入 + 两端 `pci-aspm-default=0`（PEGP 根端口与盘均注入） |
