@@ -120,11 +120,11 @@ history/                 历史调试材料，已被 .gitignore 排除，不入�
 
 ### 5.1 BIOS 设置
 
-以下三项是进系统的前置条件，缺一不可：
+其中超线程与安全启动属**硬性前提**，VT-d 关闭属**推荐基线**：
 
 | 项 | 取值 | 说明 |
 |---|---|---|
-| VT-d | **关闭** | 与配置侧 `Kernel/Quirks/DisableIoMapper=True` 保持一致，避免 IOMMU/DMA 映射与 MMIO 相关启动问题 |
+| VT-d | **关闭（推荐）** | 配置侧已设 `Kernel/Quirks/DisableIoMapper=True`，系统本就禁用 IOMMU/AppleVTD；固件侧一并关闭属于冗余但更确定的选择，同时为将来可能的 NullMoth 路线预留。理论上「BIOS 开启 + 该 quirk」亦可等效，但本机未验证 |
 | 超线程（Hyper-Threading） | **关闭** | 开启后卡在 `#[EB\|LOG:EXITBS:START]`（EB 阶段），无法进系统；详见下方说明 |
 | 安全启动（Secure Boot） | **关闭** | macOS 引导流程不经过固件签名校验链，必须关闭 |
 
@@ -136,7 +136,15 @@ history/                 历史调试材料，已被 .gitignore 排除，不入�
 - OpenCore 日志止于 `EXITBS:START`、屏幕 `-v` 输出末行定格不动，是特征而非故障点 —— **末行不变 ≠ 变量无效**，不要据此反复堆叠 quirk；
 - 唯一可靠的判据是固件/引导层的前置条件（内存映射策略、MMIO 映射属性、CPU 拓扑），而不是末行文字或 slide 告警数量。
 
-因此本仓库的统一基线是「BIOS 关闭 HT」。两条已知但**本机未采用**的绕行路线：BIOS 关 E 核只留 HT（4C8T，多线程性能偏低）、或开启 HT 后配 `CpuTopologyRebuild` + `-ctrsmt`（当前 EFI 中不含该 kext，未做验证）。如需改回 HT，请按单变量原则单独试验并准备好回退。
+因此本仓库的统一基线是「BIOS 关闭 HT」。两条已知但**本机尚未验证通过**的绕行路线：BIOS 关 E 核只留 HT（4C8T，多线程性能偏低）、或开启 HT 后配 `CpuTopologyRebuild` + `-ctrsmt`（`EFI/` 基线不含该 kext，故未验证）。若走后者，请按单变量原则单独试验并准备好回退；未通过即回到「BIOS 关闭 HT」的现状。
+
+VT-d 说明（与超线程不同，非硬性前提）：
+
+- 当前 `DisableIoMapper=True` 已在内核侧关闭 IOMapper/AppleVTD，macOS 拿不到 IOMMU，效果上等同于固件关闭 VT-d；因此「BIOS 关闭 VT-d」是冗余但更确定的基线，而不是唯一可行解。
+- 验证现状：`ioreg -c AppleVTD -r` 应**无实例**（说明 IOMMU 确实未启用）。
+- 单变量试验：只在 BIOS 打开 VT-d、配置一字不改、冷启动，能正常进系统且 Wi-Fi/有线/NVMe 均正常，即说明该 quirk 仍等效；卡在早期则回退。
+- 若要真正启用 AppleVTD（雷电 DMA 保护、DriverKit 设备的 DMA 重映射），需改为 BIOS 开 VT-d + `DisableIoMapper=False` + `DisableIoMapperMapping=True`，属独立课题，不要与本机现有稳定性问题混做。
+- VT-d 与本机两类既有故障（NVMe 命令超时、GPU/WindowServer 看门狗）无因果关系：前者是 PCIe 链路电源状态，后者是媒体解码与 Metal 编译压力。
 
 ### 5.2 填写三码
 
