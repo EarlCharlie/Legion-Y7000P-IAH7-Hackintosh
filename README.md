@@ -20,7 +20,7 @@
 | 独显 | NVIDIA GeForce RTX 3050 Ti Laptop（macOS 下不驱动） |
 | 内屏 | eDP 直连 DDI A，实测扫描输出 3840×2160 @165Hz（UI 1920×1080） |
 | 固件 | VBT `$VBT ALDERLAKE-P` v242，GGC `0xFEC1` |
-| 硬盘 | 致态 ZHITAI TiPlus7100 2TB NVMe（PEGP 根端口，PCIe 4.0 x4） |
+| 硬盘 | 致态 ZHITAI TiPlus7100 2TB NVMe（PEGP 根端口，PCIe 4.0 x4；兼容性较差，需 APST/ASPM 双抑制才稳定） |
 | 有线网卡 | Realtek RTL8111（`en1`） |
 | 无线网卡 | Killer Wi-Fi 6E AX1690i（Intel AX411），`8086:51F0`，子系统 `1692`（`en0`） |
 | 蓝牙 | 与无线同模块（Intel Wireless Bluetooth，`USB 8087:0033`） |
@@ -38,7 +38,7 @@
 | 核显加速 | ✅ | WhateverXe 0.8.6（本地补丁 A/B）+ WhateverXe Graphics 0.4.5；Metal 2，`AppleIntelFramebuffer` 实例正常，4K@165Hz |
 | 内屏显示 / 亮度 | ✅ | 内屏扫描输出正常；`SSDT-PNLF`（`_UID=19`）+ `BrightnessKeys`，亮度键可用 |
 | 外接显示 | ❌ | `-wex-panel-only` 单输出布线的代价 |
-| 睡眠 / 唤醒 | ❌ | 见遗留问题 1 |
+| 睡眠 / 唤醒 | ⏸️ | 暂缓调试：致态 TiPlus7100 固态硬盘兼容性问题较大，见遗留问题 1 |
 | 有线网络 | ✅ | `RealtekRTL8111` |
 | Wi-Fi | ✅ | `AirportItlwm` 2.4.0-alpha（`laobamac/itlwm`），原生 Wi-Fi 接口，`0x51F0` 精确匹配；默认 802.11ac，未开 802.11ax |
 | 蓝牙 | ⚠️ | `IntelBluetoothFirmware` / `IntelBTPatcher` / `BlueToolFixup` 已启用，本仓库未记录完整验收结论 |
@@ -47,15 +47,16 @@
 | USB | ✅ | `USBToolBox` + 本机 `UTBMap`，`XHCI-unsupported` |
 | 键盘 / 触控板 | ⚠️ | PS/2 键盘可用；触控板仅 PS/2 基础功能（多点触控缺失） |
 | NVMe 稳定性 | ✅ | `NVMeFix` + `apst` 全零注入 + 两端 `pci-aspm-default=0`（PEGP 根端口与盘均注入） |
-| 独显 | — | RTX 3050 Ti 无驱动，属平台预期 |
+| 独显 | — | RTX 3050 Ti 无驱动，属平台预期；社区存在 NullMoth 方案，本路线未采用 |
 | 热重启 / 关机稳定性 | ⚠️ | 见遗留问题 4、5 |
 
 ---
 
 ## 3. 遗留未解决问题
 
-1. **睡眠与唤醒未通过**
-   S3 可进入、可被键盘唤醒，但唤醒后内屏无背光（系统本身存活）。当前基线以 `sleep` / `displaysleep` 全禁用规避，尚未验证过一次完整的熄屏往返。
+1. **睡眠与唤醒未通过（当前暂缓推进）**
+   已知现象：S3 可进入、可被键盘唤醒，但唤醒后内屏无背光（系统本身存活）。当前基线以 `sleep` / `displaysleep` 全禁用规避，尚未验证过一次完整的熄屏往返。
+   暂缓原因：本机致态 ZHITAI TiPlus7100 固态硬盘存在较大的兼容性问题（PCIe 链路电源状态相关，需依赖 `apst` 全零注入与 `pci-aspm-default=0` 两端注入维持稳定），睡眠/唤醒调试会直接冲击该条链路，风险与不确定性高，因此暂不推进唤醒背光与 S3 往返的调试。
    S0ix / Deep Idle 路线已确认不可行：本机固件不支持 S0 低电量待机（Windows `powercfg /a` 与 macOS `ACPI PNP0D80` 计数双重佐证），相关 kext、SSDT、boot-arg 已从本仓库移除。
 
 2. **外接 HDMI / USB-C 输出不可用**
@@ -82,7 +83,7 @@
    入库版本已脱敏，需自行填写 `SystemSerialNumber` / `MLB` / `SystemUUID` / `ROM`。
 
 9. **独显无驱动**
-   RTX 3050 Ti 在 macOS 下无可用驱动，只能保持不加载。
+   RTX 3050 Ti 在 macOS 下无可用驱动，只能保持不加载。社区有 NullMoth 方案（Alder Lake + RTX 30 Laptop 的独显驱动路线），本机路线未采用；如后续需要独显输出，需另开分支评估。
 
 ---
 
