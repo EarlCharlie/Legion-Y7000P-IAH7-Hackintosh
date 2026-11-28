@@ -1,6 +1,6 @@
-# Lenovo 82RC 黑苹果 EFI（OpenCore）
+# Lenovo Legion Y7000P IAH7（2022 款）黑苹果 EFI（OpenCore）
 
-联想拯救者 82RC 的 OpenCore 引导配置，以及为适配本机核显而维护的 WhateverXe 本地补丁源码。
+联想拯救者 Legion Y7000P IAH7（2022 款）的 OpenCore 引导配置，以及为适配本机核显而维护的 WhateverXe 本地补丁源码。
 
 - 目标系统：macOS 26.7.2（Tahoe，Build `25G332`，Darwin `25.6.0`，x86_64）
 - 引导：OpenCore 1.0.8
@@ -14,7 +14,7 @@
 
 | 项 | 规格 |
 |---|---|
-| 机型 | Lenovo Legion 5 15ITH6H（机器型号 82RC） |
+| 机型 | Lenovo Legion Y7000P IAH7（2022 款，机器型号 82RC） |
 | CPU | Intel Core i5-12500H（Alder Lake-P） |
 | 核显 | Intel Iris Xe Graphics，ADL-P GT2 80EU，`8086:46A6`（rev `0x0C`） |
 | 独显 | NVIDIA GeForce RTX 3050 Ti Laptop（macOS 下不驱动） |
@@ -176,6 +176,5 @@ cd src/WhateverXe
 
 ## 7. 注意
 
-- 仓库不包含任何历史调试记录、config 备份或回滚包。
 - `EFI/OC/Kexts/WhateverXe.kext` 是补丁版二进制，与上游官方发布二进制不同；升级上游时必须重新打补丁 A/B，否则内屏无法点亮。
 - 分发/二次使用前请确认已替换三码，避免序列号外泄。
