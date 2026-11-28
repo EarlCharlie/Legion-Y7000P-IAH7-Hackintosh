@@ -1,0 +1,22 @@
+# 历史调试材料与备份，不入库
+/history/
+_rollback_*/
+*.bak_*
+config.plist.bak*
+*.panic
+*.gpuRestart
+*.shutdownStall
+*.spin
+*.tailspin
+
+# 构建依赖与产物（src/WhateverXe）
+src/WhateverXe/build/
+src/WhateverXe/Lilu.kext/
+src/WhateverXe/MacKernelSDK/
+__pycache__/
+
+# macOS / Windows 噪声
+.DS_Store
+._*
+Thumbs.db
+desktop.ini

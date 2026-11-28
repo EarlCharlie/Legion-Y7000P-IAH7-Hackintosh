@@ -1,0 +1,174 @@
+# Lenovo 82RC 黑苹果 EFI（OpenCore）
+
+联想拯救者 82RC 的 OpenCore 引导配置，以及为适配本机核显而维护的 WhateverXe 本地补丁源码。
+
+- 目标系统：macOS 26.7.2（Tahoe，Build `25G332`，Darwin `25.6.0`，x86_64）
+- 引导：OpenCore 1.0.8
+- 仓库内容：`EFI/` 已清理的可引导配置（**三码已脱敏**）+ `src/WhateverXe/` 补丁源码下游
+
+> `EFI/OC/config.plist` 中的 `SystemSerialNumber` / `MLB` / `SystemUUID` / `ROM` 均为占位值，直接使用前必须替换为自己生成的三码（见「使用说明」）。
+
+---
+
+## 1. 本机配置
+
+| 项 | 规格 |
+|---|---|
+| 机型 | Lenovo Legion 5 15ITH6H（机器型号 82RC） |
+| CPU | Intel Core i5-12500H（Alder Lake-P） |
+| 核显 | Intel Iris Xe Graphics，ADL-P GT2 80EU，`8086:46A6`（rev `0x0C`） |
+| 独显 | NVIDIA GeForce RTX 3050 Ti Laptop（macOS 下不驱动） |
+| 内屏 | eDP 直连 DDI A，实测扫描输出 3840×2160 @165Hz（UI 1920×1080） |
+| 固件 | VBT `$VBT ALDERLAKE-P` v242，GGC `0xFEC1` |
+| 硬盘 | 致态 ZHITAI TiPlus7100 2TB NVMe（PEGP 根端口，PCIe 4.0 x4） |
+| 有线网卡 | Realtek RTL8111（`en1`） |
+| 无线网卡 | Killer Wi-Fi 6E AX1690i（Intel AX411），`8086:51F0`，子系统 `1692`（`en0`） |
+| 蓝牙 | 与无线同模块（Intel Wireless Bluetooth，`USB 8087:0033`） |
+| 音频 | Realtek ALC 系列，`layout-id = 11` |
+| 键盘 | 内置 PS/2 键盘（`VoodooPS2Keyboard`） |
+| 触控板 | 当前走 PS/2（`VoodooPS2Trackpad`）；I2C HID 通道已停用 |
+| 显示输出 | 仅内屏（eDP）；HDMI / USB-C DP-alt 当前不可用 |
+
+---
+
+## 2. 当前完成度
+
+| 功能 | 状态 | 说明 |
+|---|---|---|
+| 核显加速 | ✅ | WhateverXe 0.8.6（本地补丁 A/B）+ WhateverXe Graphics 0.4.5；Metal 2，`AppleIntelFramebuffer` 实例正常，4K@165Hz |
+| 内屏显示 / 亮度 | ✅ | 内屏扫描输出正常；`SSDT-PNLF`（`_UID=19`）+ `BrightnessKeys`，亮度键可用 |
+| 外接显示 | ❌ | `-wex-panel-only` 单输出布线的代价 |
+| 睡眠 / 唤醒 | ❌ | 见遗留问题 1 |
+| 有线网络 | ✅ | `RealtekRTL8111` |
+| Wi-Fi | ✅ | `AirportItlwm` 2.4.0-alpha（`laobamac/itlwm`），原生 Wi-Fi 接口，`0x51F0` 精确匹配；默认 802.11ac，未开 802.11ax |
+| 蓝牙 | ⚠️ | `IntelBluetoothFirmware` / `IntelBTPatcher` / `BlueToolFixup` 已启用，本仓库未记录完整验收结论 |
+| 音频 | ⚠️ | `AppleALC` + `SimpleHDA`，`layout-id 11`；本仓库未记录完整验收结论 |
+| 电池 / EC / 风扇 | ✅ | `SMCBatteryManager`、`YogaSMC`，配合 `SSDT-EC`、`SSDT-RTCAWAC` 与 DSDT `BAT0._STA` 补丁 |
+| USB | ✅ | `USBToolBox` + 本机 `UTBMap`，`XHCI-unsupported` |
+| 键盘 / 触控板 | ⚠️ | PS/2 键盘可用；触控板仅 PS/2 基础功能（多点触控缺失） |
+| NVMe 稳定性 | ✅ | `NVMeFix` + `apst` 全零注入 + 两端 `pci-aspm-default=0`（PEGP 根端口与盘均注入） |
+| 独显 | — | RTX 3050 Ti 无驱动，属平台预期 |
+| 热重启 / 关机稳定性 | ⚠️ | 见遗留问题 4、5 |
+
+---
+
+## 3. 遗留未解决问题
+
+1. **睡眠与唤醒未通过**
+   S3 可进入、可被键盘唤醒，但唤醒后内屏无背光（系统本身存活）。当前基线以 `sleep` / `displaysleep` 全禁用规避，尚未验证过一次完整的熄屏往返。
+   S0ix / Deep Idle 路线已确认不可行：本机固件不支持 S0 低电量待机（Windows `powercfg /a` 与 macOS `ACPI PNP0D80` 计数双重佐证），相关 kext、SSDT、boot-arg 已从本仓库移除。
+
+2. **外接 HDMI / USB-C 输出不可用**
+   内屏-only 布线的既定代价。要恢复多输出，必须让该 FB 构建的 TC 钩子可用（`WEXDisplay13TCHooksReady=Yes`），在此之前不要直接删掉 `-wex-panel-only`。
+
+3. **I2C 触控板不可用**
+   本机 I2C HID 触控板在睡眠/关机路径上会导致内核 panic（`VoodooI2CPrecisionTouchpadHIDEventDriver::enterPrecisionTouchpadMode` 空指针、以及关机 teardown 阶段的 `IOHIDDevice::didTerminate` 空指针），降 `IOProbeScore` 只是把崩溃点从睡眠挪到关机，因此 `VoodooI2CHID` 已整体从配置中移除，触控板退回 PS/2。
+
+4. **热重启偶发 `Non-monotonic time` panic**
+   仅热重启（warm reset）后概率出现，冷启动可恢复；`CpuTscSync` 已带官方建议的 `TSC_sync_margin=0`。规避方式：用「关机→开机」代替「重新启动」。
+
+5. **关机 / 重启路径的稳定性薄弱点**
+   - 关机阶段偶发 WindowServer 看门狗 panic（120 秒无 checkin），panic 后机器不会自动重启，会停在 panic 画面。
+   - 每次关机都会生成 `shutdown_stall` 采样报告（关机耗时超过 2 秒的轻量快照，不影响关机完成）。
+   进行睡眠 / 关机相关测试时需全程有人在旁值守。
+
+6. **长时视频解码可能触发 GPU hang**
+   曾因持续视频分析负载叠加多次 `gpuRestart` 触发看门狗 panic；0.8.6 的视频中断重试修复尚未针对性验证。
+
+7. **Wi-Fi 6E（802.11ax）未启用**
+   驱动默认关闭 HE，需要单独加 `itlwm_he=1` 并做速率对照；当前速率瓶颈在宽带出口，未做该实验。
+
+8. **三码为占位值**
+   入库版本已脱敏，需自行填写 `SystemSerialNumber` / `MLB` / `SystemUUID` / `ROM`。
+
+9. **独显无驱动**
+   RTX 3050 Ti 在 macOS 下无可用驱动，只能保持不加载。
+
+---
+
+## 4. 目录结构
+
+```
+EFI/                     可直接部署到 ESP 的引导目录（config 已脱敏）
+├── BOOT/BOOTx64.efi
+└── OC/
+    ├── ACPI/            仅保留实际启用的 7 张 SSDT
+    ├── Drivers/
+    ├── Kexts/           仅保留配置中引用的 kext
+    ├── Resources/       OpenCanopy 主题资源
+    ├── Tools/
+    └── config.plist     已精简 + 三码占位
+src/WhateverXe/          b00t0x/WhateverXe 0.8.6 下游源码（含补丁 A/B 与 build.sh）
+history/                 历史调试材料，已被 .gitignore 排除，不入库
+```
+
+---
+
+## 5. 使用说明
+
+### 5.1 填写三码
+
+`PlatformInfo/Generic` 中四个字段需替换为本机生成值（可用 OpenCore 的 `macserial` 或 GenSMBIOS 生成同机型 `MacBookPro16,2` 的序列号）：
+
+| 字段 | 占位值 | 说明 |
+|---|---|---|
+| `SystemSerialNumber` | `XXXXXXXXXXXX` | 系统序列号 |
+| `MLB` | `XXXXXXXXXXXXXXXXX` | 主板序列号 |
+| `SystemUUID` | `00000000-0000-0000-0000-000000000000` | 硬件 UUID |
+| `ROM` | 6 字节全零 | 应填有线网卡 MAC（按字节顺序） |
+
+`SystemProductName`（`MacBookPro16,2`）与 `csr-active-config`（`03080000`）为方案要求值，保持不变。
+
+### 5.2 部署
+
+把 `EFI/` 整体复制到 ESP 的 `EFI/` 下，修改配置后必须冷启动（关机→开机）验证。
+
+### 5.3 boot-args 说明
+
+```
+-v keepsyms=1 -allow3d -disablegfxfirmware -igfxdvmt -wex-panel-only TSC_sync_margin=0
+```
+
+| 参数 | 作用 |
+|---|---|
+| `-v keepsyms=1` | 详细启动 + panic 符号化，便于排查剩余稳定性问题 |
+| `-allow3d` / `-disablegfxfirmware` | WhateverXe 核显加速所需 |
+| `-igfxdvmt` | 配合 iGPU `framebuffer-patch-enable=1` + `framebuffer-stolenmem=0x03C00000`（60 MiB）直给 DVMT，不走公式推算 |
+| `-wex-panel-only` | 必需，单内屏布线（补丁 B） |
+| `TSC_sync_margin=0` | CpuTscSync 官方建议值（无 `-` 前缀，形式正确），缓解 `Non-monotonic time` panic |
+
+### 5.4 重新构建补丁版 WhateverXe
+
+```bash
+cd src/WhateverXe
+./build.sh                    # 自动获取 MacKernelSDK 与 Lilu 1.7.3（需要 macOS + Xcode CLT）
+# 产物 build/WhateverXe.kext 覆盖到 EFI/OC/Kexts/WhateverXe.kext 后冷启动
+```
+
+补丁内容、来源核对与升级注意事项见 `src/WhateverXe/DOWNSTREAM.md`。
+
+---
+
+## 6. 参考源码来源
+
+| 项目 | 用途 | 说明 |
+|---|---|---|
+| [`b00t0x/WhateverXe`](https://github.com/b00t0x/WhateverXe) `0.8.6` | 核显驱动 | **本仓库 `src/WhateverXe/` 的上游**，本地补丁 A/B 见其下游说明 |
+| [`b00t0x/WhateverXe-Graphics`](https://github.com/b00t0x/WhateverXe-Graphics) `0.4.5` | 图形栈配套 | 安装 `/Library/Extensions` 下的 TGL Compat / Graphics / Framebuffer 与 GPUBundles |
+| [`b00t0x/AMFIAnchor`](https://github.com/b00t0x/AMFIAnchor) | 未签名 kext 豁免 | `AMFIAnchor` + `AMFIAnchorInjector` |
+| [`laobamac/itlwm`](https://github.com/laobamac/itlwm) `2.4.0-alpha`（Tahoe） | 无线网卡 | `AirportItlwm.kext`，原生 Wi-Fi 接口 |
+| [OpenCore](https://github.com/acidanthera/OpenCorePkg) `1.0.8` | 引导 | `ocvalidate` 校验 |
+| Lilu / VirtualSMC / AppleALC / NVMeFix / BrightnessKeys / CpuTscSync | 基础 kext | 均取 RELEASE 版本（acidanthera） |
+| [USBToolBox](https://github.com/USBToolBox/kext) + `UTBMap` | USB 端口映射 | 端口表由本机导出 |
+| [YogaSMC](https://github.com/zhen-zen/YogaSMC) | 联想 EC / 风扇 / 电池 | |
+| SimpleHDA | 音频辅助 | Tahoe 下的简化 HDA 路径 |
+| [`yangchengwu-1/thinkbook-14p-2022-hackintosh`](https://github.com/yangchengwu-1/thinkbook-14p-2022-hackintosh) | **思路来源（非代码上游）** | `-wex-panel-only` 单输出布线思路、以及早期 S0ix 实验材料（SSDT / CSB resync）均出自该仓库；S0ix 部分在本机已判定不可行并移除 |
+| Dortania OpenCore Install Guide | SSDT 基线 | `SSDT-EC` / `SSDT-PLUG-ALT` / `SSDT-USBX` / `SSDT-SBUS` / `SSDT-MCHC` / `SSDT-PNLF` |
+
+---
+
+## 7. 注意
+
+- 仓库不包含任何历史调试记录、config 备份或回滚包。
+- `EFI/OC/Kexts/WhateverXe.kext` 是补丁版二进制，与上游官方发布二进制不同；升级上游时必须重新打补丁 A/B，否则内屏无法点亮。
+- 分发/二次使用前请确认已替换三码，避免序列号外泄。

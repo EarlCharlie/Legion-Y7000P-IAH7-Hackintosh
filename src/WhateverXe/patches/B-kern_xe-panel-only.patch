@@ -1,0 +1,19 @@
+diff --git a/WhateverXe/kern_xe.cpp b/WhateverXe/kern_xe.cpp
+index 7385f27..1d97d1e 100644
+--- a/WhateverXe/kern_xe.cpp
++++ b/WhateverXe/kern_xe.cpp
+@@ -4003,6 +4003,14 @@ Display13OutputWiring XE::display13BoardWiring(IOService *provider) {
+         board=XELP::VBT::selectHDMI(true,wiring?wiring->getBytesNoCopy():nullptr,
+             wiring?wiring->getLength():0,firmwarePorts,3);
+     }
++    if(checkKernelArgument("-wex-panel-only") && board.valid && board.panel) {
++        // Mobile boards whose external backend cannot be qualified keep the
++        // internal route alone. Clearing every unselected record together with
++        // the whole DDC map leaves a wiring that still describes one connector.
++        for(unsigned d=0;d<Display13OutputWiring::Ports;++d)board.ddc[d]=0;
++        board.hdmi=board.dp=board.typeC=board.dsi=0;
++        IORegistryEntry::getRegistryRoot()->setProperty("WEXPanelOnlyWiring",board.selected());
++    }
+     if(checkKernelArgument("-wex-dsi-adopt")) {
+         // The old HDMI experiment tears down the firmware DSI link. Never
+         // combine that handoff with adoption, or replace an existing A route.
