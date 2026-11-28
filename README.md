@@ -15,7 +15,7 @@
 | 项 | 规格 |
 |---|---|
 | 机型 | Lenovo Legion Y7000P IAH7（2022 款，机器型号 82RC） |
-| CPU | Intel Core i5-12500H（Alder Lake-P） |
+| CPU | Intel Core i5-12500H（Alder Lake-P，4P + 8E；BIOS 关闭超线程，12 逻辑核） |
 | 核显 | Intel Iris Xe Graphics，ADL-P GT2 80EU，`8086:46A6`（rev `0x0C`） |
 | 独显 | NVIDIA GeForce RTX 3050 Ti Laptop（macOS 下不驱动） |
 | 内屏 | eDP 直连 DDI A，实测扫描输出 3840×2160 @165Hz（UI 1920×1080） |
@@ -107,7 +107,27 @@ history/                 历史调试材料，已被 .gitignore 排除，不入�
 
 ## 5. 使用说明
 
-### 5.1 填写三码
+### 5.1 BIOS 设置
+
+以下三项是进系统的前置条件，缺一不可：
+
+| 项 | 取值 | 说明 |
+|---|---|---|
+| VT-d | **关闭** | 与配置侧 `Kernel/Quirks/DisableIoMapper=True` 保持一致，避免 IOMMU/DMA 映射与 MMIO 相关启动问题 |
+| 超线程（Hyper-Threading） | **关闭** | 开启后卡在 `#[EB\|LOG:EXITBS:START]`（EB 阶段），无法进系统；详见下方说明 |
+| 安全启动（Secure Boot） | **关闭** | macOS 引导流程不经过固件签名校验链，必须关闭 |
+
+超线程说明：本机 i5-12500H 为 4P + 8E，关闭 HT 时为 12 逻辑核、可正常进系统；BIOS 开启 HT 后为 16 线程，引导会停在内核启动前（`EXITBS:START`）。该现象与上游 `dortania/bugtracker` issue #336（12500H E-core 问题，至今 Open）一致，加 `ProvideCurrentCpuInfo=True` 无法绕过。
+
+这类卡死的判读要点（本机复盘结论）：
+
+- 属**内核启动前的静默活锁**，不会生成 `.panic` 文件，因此「没有 panic 文件」不代表没有崩溃；
+- OpenCore 日志止于 `EXITBS:START`、屏幕 `-v` 输出末行定格不动，是特征而非故障点 —— **末行不变 ≠ 变量无效**，不要据此反复堆叠 quirk；
+- 唯一可靠的判据是固件/引导层的前置条件（内存映射策略、MMIO 映射属性、CPU 拓扑），而不是末行文字或 slide 告警数量。
+
+因此本仓库的统一基线是「BIOS 关闭 HT」。两条已知但**本机未采用**的绕行路线：BIOS 关 E 核只留 HT（4C8T，多线程性能偏低）、或开启 HT 后配 `CpuTopologyRebuild` + `-ctrsmt`（当前 EFI 中不含该 kext，未做验证）。如需改回 HT，请按单变量原则单独试验并准备好回退。
+
+### 5.2 填写三码
 
 `PlatformInfo/Generic` 中四个字段需替换为本机生成值（可用 OpenCore 的 `macserial` 或 GenSMBIOS 生成同机型 `MacBookPro16,2` 的序列号）：
 
@@ -120,11 +140,11 @@ history/                 历史调试材料，已被 .gitignore 排除，不入�
 
 `SystemProductName`（`MacBookPro16,2`）与 `csr-active-config`（`03080000`）为方案要求值，保持不变。
 
-### 5.2 部署
+### 5.3 部署
 
 把 `EFI/` 整体复制到 ESP 的 `EFI/` 下，修改配置后必须冷启动（关机→开机）验证。
 
-### 5.3 boot-args 说明
+### 5.4 boot-args 说明
 
 ```
 -v keepsyms=1 -allow3d -disablegfxfirmware -igfxdvmt -wex-panel-only TSC_sync_margin=0
@@ -138,7 +158,7 @@ history/                 历史调试材料，已被 .gitignore 排除，不入�
 | `-wex-panel-only` | 必需，单内屏布线（补丁 B） |
 | `TSC_sync_margin=0` | CpuTscSync 官方建议值（无 `-` 前缀，形式正确），缓解 `Non-monotonic time` panic |
 
-### 5.4 重新构建补丁版 WhateverXe
+### 5.5 重新构建补丁版 WhateverXe
 
 ```bash
 cd src/WhateverXe
