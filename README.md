@@ -147,6 +147,13 @@ cd src/WhateverXe
 
 补丁内容、来源核对与升级注意事项见 `src/WhateverXe/DOWNSTREAM.md`。
 
+本仓库内已部署二进制的 SHA256（可用于核对是否为补丁版）：
+
+| 文件 | SHA256 |
+|---|---|
+| `EFI/OC/Kexts/WhateverXe.kext/Contents/MacOS/WhateverXe` | `efe2a19266ca9a641702646d7bf61e6f89a53ea0a56dc70f5e0c6c6bb19d3250` |
+| `EFI/OC/Kexts/AirportItlwm.kext/Contents/MacOS/AirportItlwm` | `34e757cd087673e341f070a7af801db947d8607269b2862f5933bbf81836b06c` |
+
 ---
 
 ## 6. 参考源码来源
