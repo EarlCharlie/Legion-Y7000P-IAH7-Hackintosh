@@ -136,7 +136,16 @@ history/                 历史调试材料，已被 .gitignore 排除，不入�
 - OpenCore 日志止于 `EXITBS:START`、屏幕 `-v` 输出末行定格不动，是特征而非故障点 —— **末行不变 ≠ 变量无效**，不要据此反复堆叠 quirk；
 - 唯一可靠的判据是固件/引导层的前置条件（内存映射策略、MMIO 映射属性、CPU 拓扑），而不是末行文字或 slide 告警数量。
 
-因此本仓库的统一基线是「BIOS 关闭 HT」。两条已知但**本机尚未验证通过**的绕行路线：BIOS 关 E 核只留 HT（4C8T，多线程性能偏低）、或开启 HT 后配 `CpuTopologyRebuild` + `-ctrsmt`（`EFI/` 基线不含该 kext，故未验证）。若走后者，请按单变量原则单独试验并准备好回退；未通过即回到「BIOS 关闭 HT」的现状。
+因此本仓库的统一基线是「BIOS 关闭 HT」。
+
+已知的两条绕行路线及其本机结论：
+
+| 路线 | 本机状态 | 说明 |
+|---|---|---|
+| 开启 HT + `CpuTopologyRebuild` + `-ctrsmt` | **已验证失败（2026-11-28）** | 仍卡在 `#[EB\|LOG:EXITBS:START]`，与未加 kext 时一致，说明上游 issue #336 的 12500H E-core 问题未因此绕过 |
+| BIOS 关 E 核只留 HT（4C8T） | 未验证 | 代价是多线程性能下降（4C8T），收益尚未确认 |
+
+失败测试的对照条件（用于排除"配置不同导致"的可能）：`Kernel/Patch` 仍为 0 条、`ProvideCurrentCpuInfo=True`、`Kernel/Emulate/Cpuid1Data` 保持 `0xA5` 伪装不变，仅在 `Kernel/Add` 增加 `CpuTopologyRebuild.kext`（2.0.2）并在 boot-args 追加 `-ctrsmt`，其余 30 条 kext、ACPI 与设备属性与本基线逐项一致。实验配置已回退删除，`EFI/` 保持「BIOS 关闭 HT」的现状。
 
 VT-d 说明（与超线程不同，非硬性前提）：
 
